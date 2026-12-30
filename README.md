@@ -2,9 +2,21 @@
 
 > This repository is part of the open source project ILM. You can find more information about the project at the [ILM](https://github.com/OmniTrustILM/ilm) repository, including the contribution guide.
 
-This repository holds `messaging-rabbitmq`, the [Helm](https://helm.sh/) chart of [RabbitMQ](https://www.rabbitmq.com/), the message broker of the ILM platform. The chart is part of the umbrella chart [`ilm`](https://github.com/OmniTrustILM/helm-charts/tree/main/charts/ilm) and can also be installed alone.
+This repository holds the container image and the [Helm](https://helm.sh/) chart `messaging-rabbitmq` of [RabbitMQ](https://www.rabbitmq.com/), the message broker of the ILM platform. The chart is part of the umbrella chart [`ilm`](https://github.com/OmniTrustILM/helm-charts/tree/main/charts/ilm) and can also be installed alone.
 
-The [README of the chart](deploy/charts/messaging-rabbitmq/README.md) describes its installation and its parameters. The chart uses the image `hub.omnitrustregistry.com/ilm/rabbitmq`.
+The [README of the chart](deploy/charts/messaging-rabbitmq/README.md) describes its installation and its parameters.
+
+## Container image
+
+The [Dockerfile](Dockerfile) takes the image `rabbitmq` from Docker Hub, upgrades its operating system packages and removes the unused service manager `pebble`. The result is published for `linux/amd64` and `linux/arm64` as `hub.omnitrustregistry.com/ilm/rabbitmq` and signed with cosign. The chart installs this image.
+
+| Tag | Published by | Content |
+|---|---|---|
+| `X.Y.Z` | repository tag | the first build of the upstream version `X.Y.Z` |
+| `X.Y.Z-N` | repository tag | a later build of the same upstream version, for fixed packages or a change of the chart |
+| `X.Y`, `X` | repository tag `X.Y.Z` | the first build of the newest upstream version; a build `X.Y.Z-N` does not move them |
+| `latest` | repository tag | the newest release |
+| `develop-latest`, `develop-<commit>` | push to `main` | a development build |
 
 ## Templates used by the ILM chart
 
@@ -26,11 +38,13 @@ python3 -m unittest discover -s tests -v
 
 ## Release
 
-A push to `main` that changes the chart publishes its `-develop` version to `oci://hub.omnitrustregistry.com/ilm-helm`. To release:
+A push to `main` publishes a development image, and when the chart changed also its `-develop` version to `oci://hub.omnitrustregistry.com/ilm-helm`. A repository tag publishes the image and the chart with the same version, also when only one of them changed. To release:
 
-1. Open a pull request from a branch whose name starts with `release` that sets the release version in `deploy/charts/messaging-rabbitmq/Chart.yaml`. When the image changed, the version is the plain `appVersion`, for example `4.4.2`. When only the chart changed, remove `-develop` and keep the counter, for example `4.4.2-1`.
-2. Tag the merged commit with exactly that version. The tag run publishes the chart and signs it with cosign.
-3. Set the next `-develop` version with the next change of the chart.
+1. Choose the version. For a new upstream version it is that version, for example `4.4.3`. For a rebuild with fixed packages, or a change of the chart, it is the upstream version with the next counter, for example `4.4.2-1`.
+2. Open a pull request from a branch whose name starts with `release`. Set `version` in `deploy/charts/messaging-rabbitmq/Chart.yaml`, `image.tag` in `values.yaml` and the `image.tag` row in the README of the chart to that version. Set `appVersion` to the upstream version, without the counter.
+3. Tag the merged commit with exactly that version. The tag run stops when the tag differs from `version` or `image.tag`. Otherwise it publishes and signs the image, then the chart. Delete a wrong tag before you push the right one, because the chart is published only when it changed since the previous tag.
+4. Check that the workflow `Publish Docker image` passed. A critical or high vulnerability that has a fix stops the release of both.
+5. Set the next `-develop` version with the next change of the chart.
 
 The charts are released in this order, each only when it changed:
 
