@@ -57,6 +57,8 @@ helm upgrade --namespace ilm -f values.yaml ilm-messaging-rabbitmq oci://hub.omn
 
 Before you upgrade a broker from before ILM 2.21.0, see [Converting to quorum queues](#converting-to-quorum-queues).
 
+This chart no longer has the values `autoscaling.minReplicas`, `autoscaling.maxReplicas` and `autoscaling.targetCPUUtilizationPercentage`. Nothing read them; remove them from your `values.yaml`.
+
 ### Converting to quorum queues
 
 ILM 2.21.0 uses quorum queues. Convert a broker from an earlier version with [`scripts/update_messaging_from_2.20.0_to_2.21.0.py`](scripts/update_messaging_from_2.20.0_to_2.21.0.py), following the steps in [Quorum queues](https://github.com/OmniTrustILM/helm-charts/blob/main/charts/ilm/docs/upgrading.md#quorum-queues). The script pauses ILM, waits until the queues are empty, creates them again and starts ILM. With `persistence.enabled: false`, the broker loses the queues of the remote proxies when it restarts during the upgrade.
@@ -169,6 +171,10 @@ The following values may be configured:
 | podLabels                                    | `{}`                      | Additional labels for the pod                                                                                          |
 | podAnnotations                               | `{}`                      | Additional annotations for the pod                                                                                     |
 | podSecurityContext.fsGroup                   | `999`                     | File system group for the pod                                                                                          |
+| nodeSelector                                 | `{}`                      | Node selector of the pod                                                                                               |
+| tolerations                                  | `[]`                      | Tolerations of the pod                                                                                                 |
+| affinity                                     | `{}`                      | Affinity of the pod                                                                                                    |
+| autoscaling.enabled                          | `false`                   | Leaves `replicas` out of the StatefulSet, so that an autoscaler of your own controls it. This chart does not render an autoscaler |
 | volumes.ephemeral.type                       | `memory`                  | Ephemeral volume type to be used                                                                                       |
 | volumes.ephemeral.sizeLimit                  | `"1Mi"`                   | Ephemeral volume size limit                                                                                            |
 | volumes.ephemeral.storageClassName           | `""`                      | Ephemeral volume storage class name for `storage` type                                                                 |

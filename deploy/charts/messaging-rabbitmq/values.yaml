@@ -72,11 +72,8 @@ nameOverride: messaging-rabbitmq
 fullnameOverride: ""
 
 autoscaling:
+  # Leaves replicas out of the StatefulSet, for an autoscaler of your own. This chart does not render an autoscaler
   enabled: false
-  minReplicas: 1
-  maxReplicas: 100
-  targetCPUUtilizationPercentage: 80
-  # targetMemoryUtilizationPercentage: 80
 # Number of broker nodes: 1, 3 or 5. Unlike the other components, the broker does not follow global.replicaCount.
 replicaCount: 1
 
