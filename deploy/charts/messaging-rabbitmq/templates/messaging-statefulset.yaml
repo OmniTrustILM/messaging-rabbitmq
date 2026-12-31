@@ -48,6 +48,15 @@ spec:
       securityContext: {{- .Values.podSecurityContext | toYaml | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ template "messaging-rabbitmq.serviceAccountName" . }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       # Nodes use short names (rabbit@<pod>), which keep their data across a change of the cluster domain; the search
       # domain of the headless service makes those names resolvable from the other nodes.
