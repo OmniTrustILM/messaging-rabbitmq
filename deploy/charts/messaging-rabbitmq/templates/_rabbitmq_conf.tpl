@@ -27,5 +27,7 @@ log.file = false
 {{- if .global.messaging.remoteAccess }}
 ## Management plugin
 loopback_users = none
+## The path of the API gateway's route
+management.path_prefix = /mq
 {{- end }}
 {{- end }}
