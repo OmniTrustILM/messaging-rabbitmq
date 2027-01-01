@@ -59,6 +59,8 @@ Before you upgrade a broker from before ILM 2.21.0, see [Converting to quorum qu
 
 This chart no longer has the values `autoscaling.minReplicas`, `autoscaling.maxReplicas` and `autoscaling.targetCPUUtilizationPercentage`. Nothing read them; remove them from your `values.yaml`.
 
+With `global.messaging.remoteAccess`, RabbitMQ now serves its management interface and HTTP API under `/mq`, also inside the cluster: `/api/overview` becomes `/mq/api/overview`. The broker restarts once. Upgrade the `api-gateway-kong` chart together with this one. Without remote access nothing changes.
+
 ### Converting to quorum queues
 
 ILM 2.21.0 uses quorum queues. Convert a broker from an earlier version with [`scripts/update_messaging_from_2.20.0_to_2.21.0.py`](scripts/update_messaging_from_2.20.0_to_2.21.0.py), following the steps in [Quorum queues](https://github.com/OmniTrustILM/helm-charts/blob/main/charts/ilm/docs/upgrading.md#quorum-queues). The script pauses ILM, waits until the queues are empty, creates them again and starts ILM. With `persistence.enabled: false`, the broker loses the queues of the remote proxies when it restarts during the upgrade.
@@ -131,7 +133,7 @@ Global values are used to define common parameters for the chart and all its sub
 | global.volumes.ephemeral.sizeLimit        | `""`          | Global ephemeral volume size limit                                    |
 | global.volumes.ephemeral.storageClassName | `""`          | Global ephemeral volume storage class name for `storage` type         |
 | global.volumes.ephemeral.custom           | `{}`          | Global custom definition of the ephemeral volume for `custom` type    |
-| global.messaging.remoteAccess             | `false`       | Enable remote access to messaging service                             |
+| global.messaging.remoteAccess             | `false`       | Enable remote access to the management interface, which moves to `/mq` |
 | global.messaging.username                 | `""`          | Username to access the messaging                                      |
 | global.messaging.password                 | `""`          | Password to access the messaging                                      |
 | global.httpProxy                          | `""`          | Proxy to be used to access external resources through http            |
