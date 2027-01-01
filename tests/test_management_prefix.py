@@ -36,10 +36,15 @@ class ManagementPrefixTest(unittest.TestCase):
                 command = test_command({'global': {'messaging': {**messaging, 'remoteAccess': True}}})
                 self.assertIn('messaging-service:15672/mq/api/overview', command)
 
-    def test_shell_does_not_expand_the_credentials(self):
-        container = test_container({'global': {'messaging': {'username': 'user', 'password': 'pass$word'}}})
-        self.assertIn({'name': 'RABBITMQ_TEST_PASSWORD', 'value': 'pass$word'}, container['env'])
-        self.assertNotIn('pass$word', container['command'][-1])
+    def test_test_pod_takes_the_credentials_of_the_broker(self):
+        for messaging, secret in [({'username': 'user', 'password': 'pass$$word'}, 'messaging-secret-messaging-rabbitmq'),
+                                  ({'existingSecret': 'external'}, 'external')]:
+            with self.subTest(secret=secret):
+                env = {entry['name']: entry for entry in test_container({'global': {'messaging': messaging}})['env']}
+                for name, key in [('RABBITMQ_TEST_USER', 'messaging.username'),
+                                  ('RABBITMQ_TEST_PASSWORD', 'messaging.password')]:
+                    self.assertEqual(env[name], {
+                        'name': name, 'valueFrom': {'secretKeyRef': {'name': secret, 'key': key}}})
 
 
 if __name__ == '__main__':

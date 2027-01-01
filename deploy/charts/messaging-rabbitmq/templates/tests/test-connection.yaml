@@ -1,6 +1,3 @@
-{{- $existing := pluck "existingSecret" .Values.global.messaging .Values.messaging | compact | first }}
-{{- $username := pluck "username" .Values.global.messaging .Values.messaging | compact | first | quote }}
-{{- $password := pluck "password" .Values.global.messaging .Values.messaging | compact | first | quote }}
 {{- $overview := printf "messaging-service:%v%s/api/overview" .Values.service.client.http.port (ternary "" "/mq" (empty .Values.global.messaging.remoteAccess)) }}
 apiVersion: v1
 kind: Pod
@@ -18,7 +15,6 @@ spec:
     - name: curl
       image: {{ include "messaging-rabbitmq.curl.image" . }}
       env:
-        {{- if $existing }}
         - name: RABBITMQ_TEST_USER
           valueFrom:
             secretKeyRef:
@@ -29,12 +25,6 @@ spec:
             secretKeyRef:
               name: {{ include "messaging-rabbitmq.messagingSecretName" . | quote }}
               key: messaging.password
-        {{- else }}
-        - name: RABBITMQ_TEST_USER
-          value: {{ $username }}
-        - name: RABBITMQ_TEST_PASSWORD
-          value: {{ $password }}
-        {{- end }}
       command:
         - /bin/sh
         - -c
