@@ -2,7 +2,7 @@
 
 > This repository is part of the commercial open-source project ILM. You can find more information about the project at [ILM](https://github.com/OmniTrustILM/ilm) repository, including the contribution guide.
 
-This repository contains [Helm](https://helm.sh/) charts as part of the ILM platform.
+This is the [Helm](https://helm.sh/) chart of the message broker RabbitMQ. The umbrella chart [`ilm`](https://github.com/OmniTrustILM/helm-charts/tree/main/charts/ilm) installs it as the dependency `messagingService`: there, set the values of this chart under the key `messagingService` and the `global` values at the top level. The sections below install the chart alone.
 
 ## Prerequisites
 - Kubernetes 1.19+
@@ -23,20 +23,22 @@ kubectl create namespace ilm
 **Create `values.yaml`**
 
 > **Note**
-> You can also use `--set` options for the helm to apply configuration for the chart.
+> You can also use `--set` options to apply configuration for the chart.
 
 Copy the default `values.yaml` from the Helm chart and modify the values accordingly:
 ```bash
-helm show values oci://hub.omnitrustregistry.com/ilm-helm/messaging-rabbitmq > values.yaml
+helm show values oci://hub.omnitrustregistry.com/ilm-helm/messaging-rabbitmq --version <version> > values.yaml
 ```
-Now edit the `values.yaml` according to your desired stated, see [Configurable parameters](#configurable-parameters) for more information.
+Now edit the `values.yaml` according to your desired state. See [Configurable parameters](#configurable-parameters) for more information.
 
 **Install**
 
 For the basic installation, run:
 ```bash
-helm install --namespace ilm -f values.yaml ilm-messaging-rabbitmq oci://hub.omnitrustregistry.com/ilm-helm/messaging-rabbitmq
+helm install --namespace ilm -f values.yaml ilm-messaging-rabbitmq oci://hub.omnitrustregistry.com/ilm-helm/messaging-rabbitmq --version <version>
 ```
+
+Replace `<version>` with a released version of the chart. Without `--version`, Helm takes the newest version without a suffix, so it does not find a release of the chart alone, which has a version such as `X.Y.Z-1`.
 
 **Save your configuration**
 
@@ -52,12 +54,14 @@ Always make sure you save the `values.yaml` and all `--set` and `--set-file` opt
 
 For upgrading the installation, update your configuration and run:
 ```bash
-helm upgrade --namespace ilm -f values.yaml ilm-messaging-rabbitmq oci://hub.omnitrustregistry.com/ilm-helm/messaging-rabbitmq
+helm upgrade --namespace ilm -f values.yaml ilm-messaging-rabbitmq oci://hub.omnitrustregistry.com/ilm-helm/messaging-rabbitmq --version <version>
 ```
 
 Before you upgrade a broker from before ILM 2.21.0, see [Converting to quorum queues](#converting-to-quorum-queues).
 
 This chart no longer has the values `autoscaling.minReplicas`, `autoscaling.maxReplicas` and `autoscaling.targetCPUUtilizationPercentage`. Nothing read them; remove them from your `values.yaml`.
+
+`nodeSelector`, `tolerations` and `affinity` now apply to the pod. If your `values.yaml` already has one of them, it takes effect with the upgrade.
 
 With `global.messaging.remoteAccess`, the public address of the management interface stays `https://<host>/mq`, but RabbitMQ now handles the prefix `/mq` itself, and the API gateway no longer removes it. Only the address inside the cluster changes: `messaging-service:15672/api/overview` becomes `messaging-service:15672/mq/api/overview`. The broker restarts once. Upgrade the `api-gateway-kong` chart together with this one. Without remote access nothing changes.
 
@@ -116,7 +120,7 @@ helm uninstall --namespace ilm ilm-messaging-rabbitmq
 ## Configurable parameters
 
 You can find current values in the [values.yaml](values.yaml).
-You can also Specify each parameter using the `--set` or `--set-file` argument to `helm install`.
+You can also specify each parameter using the `--set` or `--set-file` argument to `helm install`.
 
 ### Global parameters
 
@@ -125,7 +129,7 @@ Global values are used to define common parameters for the chart and all its sub
 | Parameter                                 | Default value | Description                                                           |
 |-------------------------------------------|---------------|-----------------------------------------------------------------------|
 | global.replicaCount                       | `1`           | Not used by the broker; see `replicaCount`                            |
-| global.config.enabled                     | `false`       | Enables global configuration                                          |
+| global.config.enabled                     | `false`       | Set to `true` by the `ilm` chart: the broker then reads `messaging-configmap` and the shared messaging Secret of that chart, and this chart renders none. The Secret is `messaging-secret` unless `global.messaging.existingSecret` names another. Leave `false` when you install the chart alone |
 | global.image.registry                     | `""`          | Global docker registry name                                           |
 | global.image.repository                   | `""`          | Global docker image repository name                                   |
 | global.image.pullSecrets                  | `[]`          | Global array of secret names for image pull                           |
@@ -134,11 +138,16 @@ Global values are used to define common parameters for the chart and all its sub
 | global.volumes.ephemeral.storageClassName | `""`          | Global ephemeral volume storage class name for `storage` type         |
 | global.volumes.ephemeral.custom           | `{}`          | Global custom definition of the ephemeral volume for `custom` type    |
 | global.messaging.remoteAccess             | `false`       | Enable remote access to the management interface under `/mq`           |
-| global.messaging.username                 | `""`          | Username to access the messaging                                      |
-| global.messaging.password                 | `""`          | Password to access the messaging                                      |
-| global.httpProxy                          | `""`          | Proxy to be used to access external resources through http            |
-| global.httpsProxy                         | `""`          | Proxy to be used to access external resources through https           |
-| global.noProxy                            | `""`          | Defines list of external resources that should not use proxy settings |
+| global.messaging.username                 | `""`          | Username of the broker administrator                                  |
+| global.messaging.password                 | `""`          | Password of the broker administrator                                  |
+| global.messaging.provisionerUsername, global.messaging.provisionerPassword | not set       | Broker user of the provisioning service                               |
+| global.messaging.proxyUsername, global.messaging.proxyPassword | not set       | Broker user of the remote proxies                                     |
+| global.messaging.coreUsername, global.messaging.corePassword | not set       | Broker user of Core                                                   |
+| global.messaging.timeQualityMonitorUsername, global.messaging.timeQualityMonitorPassword | not set       | Broker user of the time-quality monitor                               |
+| global.messaging.virtualHost              | not set       | Virtual host of the broker                                            |
+| global.httpProxy                          | `""`          | Not read by this chart                                                |
+| global.httpsProxy                         | `""`          | Not read by this chart                                                |
+| global.noProxy                            | `""`          | Not read by this chart                                                |
 | global.initContainers                     | `[]`          | Global init containers                                                |
 | global.sidecarContainers                  | `[]`          | Global sidecar containers                                             |
 | global.additionalVolumes                  | `[]`          | Global additional volumes                                             |
@@ -170,6 +179,7 @@ The following values may be configured:
 | image.securityContext.runAsNonRoot           | `true`                    | Run the container as non-root user                                                                                     |
 | image.securityContext.readOnlyRootFilesystem | `true`                    | Run the container with read-only root filesystem                                                                       |
 | image.resources                              | `{}`                      | The resources for the container                                                                                        |
+| curl.image.*                                 | see `values.yaml`         | Image of the `helm test` Pod. Only `registry`, `repository`, `name`, `tag` and `digest` are read                       |
 | podLabels                                    | `{}`                      | Additional labels for the pod                                                                                          |
 | podAnnotations                               | `{}`                      | Additional annotations for the pod                                                                                     |
 | podSecurityContext.fsGroup                   | `999`                     | File system group for the pod                                                                                          |
@@ -181,11 +191,11 @@ The following values may be configured:
 | volumes.ephemeral.sizeLimit                  | `"1Mi"`                   | Ephemeral volume size limit                                                                                            |
 | volumes.ephemeral.storageClassName           | `""`                      | Ephemeral volume storage class name for `storage` type                                                                 |
 | volumes.ephemeral.custom                     | `{}`                      | Custom definition of the ephemeral volume for `custom` type                                                            |
-| logging.level                                | `"info"`                  | Allowed values are `info`, `error`, `warning`, `deubg`                                                                 |
+| logging.level                                | `"info"`                  | Allowed values are `info`, `error`, `warning`, `debug`                                                                 |
 | service.client.type                          | `"ClusterIP"`             | Type of the service that is exposed                                                                                    |
 | service.client.http.port                     | `15672`                   | Http port number of the exposed service                                                                                |
 | service.client.amqp.port                     | `5672`                    | Amqp port number of the exposed service                                                                                |
-| serviceAccount.create                        | `true`                    | Specifies whether a service account should be created                                                                  |
+| serviceAccount.create                        | `true`                    | The service account is always rendered. `false` only changes its name to `default` when `serviceAccount.name` is empty |
 | serviceAccount.annotations                   | `{}`                      | Annotations to add to the service account                                                                              |
 | serviceAccount.name                          | `"messaging-rabbitmq-sa"` | The name of the service account to use. If not set and create is true, a name is generated using the fullname template |
 
@@ -210,20 +220,27 @@ The following values may be configured:
 | service.headless.clusterRpc.port | `25672`                                                 | Cluster RPC service port                                  |
 | persistence.enabled              | `true`                                                  | Enable persistence for RabbitMQ                           |
 | persistence.storageClassName     | `""`                                                    | Storage class name for RabbitMQ persistence               |
-| persistence.selector             | `{}`                                                    | Selector for dynamic provisioning of RabbitMQ persistence |
+| persistence.selector             | `{}`                                                    | Label selector for an existing PersistentVolume. With a selector, no volume is provisioned dynamically |
 | persistence.accessModes          | `["ReadWriteOnce"]`                                     | Access mode for RabbitMQ persistence                      |
 | persistence.existingClaim        | `""`                                                    | Existing claim name for RabbitMQ persistence              |
 | persistence.size                 | `1Gi`                                                   | Size for RabbitMQ persistence                             |
 | persistence.annotations          | `{}`                                                    | Annotations for RabbitMQ persistence                      |
-| messaging.remoteAccess           | `false`                                                 | Enable remote access to messaging service                 |
-| messaging.username               | `"admin"`                                               | Username to access the messaging                          |
-| messaging.password               | `"admin"`                                               | Password to access the messaging                          |
+| clustering.domain                | `cluster.local`                                         | Cluster domain of Kubernetes, for the DNS names of the broker nodes |
+| messaging.remoteAccess           | `false`                                                 | Not read by this chart. Use `global.messaging.remoteAccess` |
+| messaging.username               | `"admin"`                                               | Username of the broker administrator                      |
+| messaging.password               | `"admin"`                                               | Password of the broker administrator                      |
+| messaging.provisionerUsername, messaging.provisionerPassword | `"provisioner"`                                         | Broker user of the provisioning service                   |
+| messaging.proxyUsername, messaging.proxyPassword | `"proxy"`                                               | Broker user of the remote proxies                         |
+| messaging.coreUsername, messaging.corePassword | `"core"`                                                | Broker user of Core                                       |
+| messaging.timeQualityMonitorUsername, messaging.timeQualityMonitorPassword | `"time-quality-monitor"`                                | Broker user of the time-quality monitor                   |
+| messaging.virtualHost            | `"/"`                                                   | Virtual host of the broker                                |
+| messaging.enableFlags            | `true`                                                  | Enables the feature flags of RabbitMQ after the start     |
 | messaging.erlang.cookie          | `"c4eGHK4gM3v+5BHTFkGaRzqNQu0JcokVJkFK7CmJ"`            | Erlang cookie for RabbitMQ cluster communication          |
 | messaging.plugins.enabled        | `"[rabbitmq_peer_discovery_k8s, rabbitmq_management]."` | Enabled plugins for RabbitMQ cluster                      |
 
 #### Probes parameters
 
-For mode details about probes, see the [Kubernetes documentation](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/).
+For more details about probes, see the [Kubernetes documentation](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/).
 
 | Parameter                                  | Default value | Description                                                                        |
 |--------------------------------------------|---------------|------------------------------------------------------------------------------------|
@@ -268,9 +285,9 @@ To use an existing `PersistentVolumeClaim`, specify the `persistence.existingCla
 
 Persistence can be disabled by setting the `persistence.enabled` parameter to `false`.
 
-### Global persistence configuration
+### Persistence in the ILM chart
 
-When the global configuration is enabled, meaning that this chart is used with the complete ILM deployment, the persistence is managed globally by the umbrella chart. In this case, the local persistence configuration is ignored.
+The `persistence` values also apply when this chart is part of the `ilm` chart. Set them there under `messagingService.persistence`.
 
 ## Existing messaging Secret
 
@@ -279,6 +296,6 @@ When the global configuration is enabled, meaning that this chart is used with t
 | `global.messaging.existingSecret` | `""` | Existing shared bundle; takes precedence over the local name |
 | `messaging.existingSecret` | `""` | Existing namespace-local messaging bundle |
 
-A selected name suppresses the matching generated messaging Secret. Empty names preserve the current global/local ownership rules. Keep the complete existing key schema: scheduler uses `messaging.username`/`messaging.password`; provisioning uses `messaging.provisioner.username`/`messaging.provisioner.password` and `messaging.proxy.username`/`messaging.proxy.password`; RabbitMQ uses `messaging.username`, `messaging.password`, `messaging.cookie` and `messaging.definitions.json`. The RabbitMQ definitions key contains the complete definitions JSON. The Helm connection test also consumes referenced credentials. Existing Secrets must be ready before starting workloads; external credential changes require an explicit rollout.
+A selected name suppresses the matching generated messaging Secret. Empty names preserve the current global/local ownership rules. Keep the complete existing key schema: scheduler uses `messaging.username`/`messaging.password`; provisioning uses `messaging.provisioner.username`/`messaging.provisioner.password` and `messaging.proxy.username`/`messaging.proxy.password`; RabbitMQ uses `messaging.username`, `messaging.password`, `messaging.cookie` and `messaging.definitions.json`. The RabbitMQ definitions key contains the complete definitions JSON. A Secret that you share with the `ilm` chart also needs `messaging.core.username` and `messaging.core.password` for Core. If the time-quality monitor is enabled, it also needs `messaging.time-quality-monitor.username` and `messaging.time-quality-monitor.password`. With `authentication: entraId`, Core, the scheduler and the time-quality monitor do not read messaging credentials. The Helm connection test also consumes referenced credentials. The name must differ from `messaging-secret` and from `messaging-secret-messaging-rabbitmq` when you install the chart alone, or `messaging-secret-messagingservice` in the `ilm` chart. Existing Secrets must be ready before starting workloads; external credential changes require an explicit rollout.
 
 With `global.config.enabled: true`, select `global.messaging.existingSecret` for shared ownership. A local-only name is rejected in this mode. Pin the chart version explicitly when using these references; chart-only packaging suffixes are SemVer prerelease identifiers.

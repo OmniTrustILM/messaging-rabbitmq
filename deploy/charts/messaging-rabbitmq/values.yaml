@@ -215,7 +215,7 @@ logging:
   level: "info"
 
 serviceAccount:
-  # Specifies whether a service account should be created
+  # The service account is always rendered. false only changes its name to default when name is empty
   create: true
   # Annotations to add to the service account
   annotations: {}
